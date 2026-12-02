@@ -57,6 +57,7 @@ COLOR_BALA_ENEMIGO = (50, 50, 220)
 
 COLOR_BOTIQUIN = (70, 180, 70)
 COLOR_BORDE_BOTIQUIN = (40, 120, 40)
+COLOR_MEJORA = (30, 210, 250)
 COLOR_ROJO_BOTON = (65, 65, 205)
 
 
@@ -75,6 +76,7 @@ class Jugador:
         self.vida = 100
         self.invulnerable = 0
         self.cooldown_disparo = 0
+        self.tiempo_disparo_rapido = 0.0
 
     def mover(self, muros):
         nuevo_x = self.x + self.dx * self.velocidad
@@ -130,6 +132,8 @@ class Jugador:
             self.invulnerable -= 1
         if self.cooldown_disparo > 0:
             self.cooldown_disparo -= 1
+        if self.tiempo_disparo_rapido > 0:
+            self.tiempo_disparo_rapido = max(0.0, self.tiempo_disparo_rapido - 0.02)
 
     def dibujar(self, lienzo):
         if self.invulnerable > 0 and (self.invulnerable // 4) % 2 == 0:
@@ -344,6 +348,30 @@ class Botiquin:
         cv2.line(lienzo, (cx, cy - 6), (cx, cy + 6), COLOR_BLANCO, 3)
 
 
+class MejoraDisparo:
+
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+        self.tam = 24
+        self.duracion = 6.0
+
+    def dibujar(self, lienzo):
+        mitad = self.tam // 2
+        x1 = int(self.x - mitad)
+        y1 = int(self.y - mitad)
+        x2 = int(self.x + mitad)
+        y2 = int(self.y + mitad)
+
+        cv2.rectangle(lienzo, (x1, y1), (x2, y2), COLOR_MEJORA, -1)
+        cv2.rectangle(lienzo, (x1, y1), (x2, y2), COLOR_NEGRO, 2)
+
+        cx, cy = int(self.x), int(self.y)
+        cv2.line(lienzo, (cx - 5, cy - 5), (cx - 5, cy + 5), COLOR_NEGRO, 2)
+        cv2.line(lienzo, (cx, cy - 6), (cx, cy + 6), COLOR_NEGRO, 2)
+        cv2.line(lienzo, (cx + 5, cy - 5), (cx + 5, cy + 5), COLOR_NEGRO, 2)
+
+
 def crear_oleada(numero_oleada, jugador, muros):
     enemigos = []
     total = min(3 + numero_oleada, 14)
@@ -516,6 +544,19 @@ def dibujar_hud(lienzo, jugador, puntaje, oleada, nombre_jugador):
         2,
     )
 
+    if jugador.tiempo_disparo_rapido > 0:
+        cv2.rectangle(lienzo, (15, ALTO_HUD + 8), (245, ALTO_HUD + 38), COLOR_HUD, -1)
+        cv2.rectangle(lienzo, (15, ALTO_HUD + 8), (245, ALTO_HUD + 38), COLOR_MEJORA, 2)
+        cv2.putText(
+            lienzo,
+            f"Disparo Rapido: {jugador.tiempo_disparo_rapido:.1f}s",
+            (25, ALTO_HUD + 29),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.55,
+            COLOR_MEJORA,
+            2,
+        )
+
 
 def dibujar_pantalla_inicio(lienzo, nombre_jugador):
     overlay = lienzo.copy()
@@ -548,9 +589,10 @@ def dibujar_pantalla_inicio(lienzo, nombre_jugador):
         "Mouse         : Apuntar canon",
         "Clic izquierdo: Disparar balas",
         "Botiquin verde: Recupera +25 de vida",
+        "Caja amarilla: Disparo rapido temporal",
         "ESC o boton Salir: Cerrar el juego",
     ]
-    y_texto = 255
+    y_texto = 248
     for linea in controles:
         cv2.putText(
             lienzo,
@@ -561,12 +603,12 @@ def dibujar_pantalla_inicio(lienzo, nombre_jugador):
             COLOR_TEXTO_SUAVE,
             1,
         )
-        y_texto += 26
+        y_texto += 24
 
     cv2.putText(
         lienzo,
         "Presiona ESPACIO para empezar",
-        (295, 435),
+        (295, 438),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.8,
         (100, 235, 120),
@@ -685,9 +727,12 @@ def main():
             "balas_jugador": [],
             "balas_enemigas": [],
             "botiquines": [],
+            "mejoras_disparo": [],
             "puntaje": 0,
             "oleada": 1,
             "timer_botiquin": 0,
+            "timer_mejora": 0,
+            "intervalo_mejora": random.randint(600, 750),
             "mensaje_oleada": 60,
         }
 
@@ -704,6 +749,7 @@ def main():
         balas_jugador = partida["balas_jugador"]
         balas_enemigas = partida["balas_enemigas"]
         botiquines = partida["botiquines"]
+        mejoras_disparo = partida["mejoras_disparo"]
 
         if estado_juego == "JUGANDO":
             jugador.apuntar_hacia(estado_mouse["x"], estado_mouse["y"])
@@ -719,7 +765,10 @@ def main():
                 vx = math.cos(jugador.angulo) * vel_bala
                 vy = math.sin(jugador.angulo) * vel_bala
                 balas_jugador.append(Bala(bx, by, vx, vy, 5, COLOR_BALA_JUGADOR, 20))
-                jugador.cooldown_disparo = 10
+                if jugador.tiempo_disparo_rapido > 0:
+                    jugador.cooldown_disparo = 3
+                else:
+                    jugador.cooldown_disparo = 10
                 estado_mouse["disparo_pendiente"] = False
             elif estado_mouse["disparo_pendiente"] and not estado_mouse["disparando"]:
                 estado_mouse["disparo_pendiente"] = False
@@ -740,6 +789,24 @@ def main():
                         distancia_min_jugador=120,
                     )
                     botiquines.append(Botiquin(bx, by))
+
+            partida["timer_mejora"] += 1
+            if partida["timer_mejora"] >= partida["intervalo_mejora"]:
+                partida["timer_mejora"] = 0
+                partida["intervalo_mejora"] = random.randint(600, 750)
+                if len(mejoras_disparo) < 1:
+                    mx, my = generar_posicion_libre(
+                        ANCHO,
+                        ALTO,
+                        ALTO_HUD,
+                        26,
+                        26,
+                        MUROS,
+                        jugador.x,
+                        jugador.y,
+                        distancia_min_jugador=120,
+                    )
+                    mejoras_disparo.append(MejoraDisparo(mx, my))
 
             for enemigo in enemigos:
                 enemigo.actualizar(jugador, MUROS, balas_enemigas)
@@ -833,6 +900,25 @@ def main():
             partida["botiquines"] = botiquines_restantes
             botiquines = botiquines_restantes
 
+            mejoras_restantes = []
+            for mejora in mejoras_disparo:
+                mitad = mejora.tam / 2
+                if hay_colision(
+                    jugador.x - jugador.radio,
+                    jugador.y - jugador.radio,
+                    jugador.radio * 2,
+                    jugador.radio * 2,
+                    mejora.x - mitad,
+                    mejora.y - mitad,
+                    mejora.tam,
+                    mejora.tam,
+                ):
+                    jugador.tiempo_disparo_rapido = mejora.duracion
+                else:
+                    mejoras_restantes.append(mejora)
+            partida["mejoras_disparo"] = mejoras_restantes
+            mejoras_disparo = mejoras_restantes
+
             # Verificar si se completo la oleada
             if len(enemigos) == 0:
                 partida["oleada"] += 1
@@ -853,6 +939,8 @@ def main():
 
         for botiquin in botiquines:
             botiquin.dibujar(lienzo)
+        for mejora in mejoras_disparo:
+            mejora.dibujar(lienzo)
         for bala in balas_jugador:
             bala.dibujar(lienzo)
         for bala in balas_enemigas:
