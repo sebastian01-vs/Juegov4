@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini-Tanke - Ranking Top 10</title>
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background-color: #f0f2f5;
+            color: #222;
+            margin: 0;
+            padding: 30px 15px;
+        }
+        .contenedor {
+            max-width: 720px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            border: 1px solid #d5d9e0;
+            border-radius: 8px;
+            padding: 24px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+        h1 {
+            text-align: center;
+            margin-top: 0;
+            color: #1f4e79;
+        }
+        p.subtitulo {
+            text-align: center;
+            color: #555;
+            margin-bottom: 20px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e6ec;
+        }
+        th {
+            background-color: #1f4e79;
+            color: #ffffff;
+        }
+        tr:nth-child(even) {
+            background-color: #f8f9fb;
+        }
+        tr:hover {
+            background-color: #eef4fa;
+        }
+        .vacio {
+            text-align: center;
+            color: #666;
+            padding: 25px 10px;
+        }
+        .pie {
+            text-align: center;
+            margin-top: 18px;
+            font-size: 0.9em;
+            color: #777;
+        }
+    </style>
+</head>
+<body>
+    <div class="contenedor">
+        <h1>Mini-Tanke</h1>
+        <p class="subtitulo">Ranking Top 10 de puntajes guardados</p>
+
+        {% if partidas %}
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Jugador</th>
+                    <th>Puntaje</th>
+                    <th>Oleada</th>
+                    <th>Fecha</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for partida in partidas %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ partida.jugador }}</td>
+                    <td><strong>{{ partida.puntaje }}</strong></td>
+                    <td>{{ partida.oleada }}</td>
+                    <td>{{ partida.fecha|date:"d/m/Y H:i" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="vacio">Todavía no hay partidas registradas. ¡Juega una partida en <code>juego.py</code> para aparecer en el ranking!</p>
+        {% endif %}
+
+        <p class="pie">Recarga la página después de terminar una partida para ver los puntajes actualizados.</p>
+    </div>
+</body>
+</html>
